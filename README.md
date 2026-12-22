@@ -9,7 +9,7 @@
 <div>
   <a href="https://www.archon.tech/research/compass1"><img src="https://img.shields.io/badge/Project_Page-green" alt="Project Page"></a>
   <a href="https://arxiv.org/abs/2611.12087"><img src="https://img.shields.io/badge/arXiv-2611.12087-b31b1b" alt="arXiv"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="Apache-2.0 license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-CC%20BY--NC--ND%204.0-blue.svg" alt="CC BY-NC-ND 4.0 license"></a>
 </div>
 
 </div>
@@ -28,14 +28,16 @@ We present **Compass 1**, the first embodied navigation foundation model to unif
 
 - 🎉 **2026-11-10**: The [project page](https://www.archon.tech/research/compass1) is now available!
 - 🎉 **2026-11-10**: The [arXiv preprint](https://arxiv.org/abs/2611.12087) is now available!
-- 🚀 **2026-12 (Expected)**: Compass 1 dataset release.
-- 🚀 **2026-12 (Expected)**: Compass 1 deployment code & real-world model checkpoint release.
+- 🎉 **2026-12-22**: [Our collected real-world training data](https://huggingface.co/datasets/OpenDriveLab/compass) with language, action and VQA supervision is now available!
+- 🎉 **2026-12-22**: The [training code and training handbook](#training) are now available!
+- 🚀 **2026-12-25 (Expected)**: Compass 1 deployment code & real-world model checkpoint release.
 
 ## 📌 Table of Contents
 
 - 📖 [Introduction](#-introduction)
 - 📢 [News](#-news)
 - 🔥 [Highlights](#-highlights)
+- ⚙️ [Training](#training)
 - 📝 [TODO List](#-todo-list)
 - 📬 [Contact](#-contact)
 - 📄 [License and Citation](#-license-and-citation)
@@ -52,14 +54,116 @@ We present **Compass 1**, the first embodied navigation foundation model to unif
 </p>
 
 
+## Training
+
+The training code fine-tunes one [Cosmos3-Edge](https://huggingface.co/nvidia/Cosmos3-Edge)
+model on structured navigation QA and joint future video/action generation (VA).
+Use Linux x86-64, Python 3.12, a BF16-capable NVIDIA GPU and a CUDA 12.8-compatible
+driver. The lockfile pins PyTorch, FlashAttention, Transformers and Diffusers.
+
+```bash
+git clone git@github.com:stdcat/Compass1.git
+cd Compass1
+uv sync --locked
+uv run hf download nvidia/Cosmos3-Edge --revision f54bf134c1cc77a2decd8f7c1bf1dcf6332b90ac --local-dir models/Cosmos3-Edge
+```
+
+### Data
+
+Download and unpack the [Compass dataset](https://huggingface.co/datasets/OpenDriveLab/compass).
+Point `--data.train-dir` at the directory containing both annotation files and `images/`,
+or place them under `data/` as shown below. No video conversion or label generation is required.
+Both JSON files are dictionaries indexed by the same 32-character episode IDs.
+
+```text
+data/
+├── annotations.json
+├── training_metadata.json
+└── images/<episode_id>/000000.jpg, 000001.jpg, ...
+```
+
+`annotations.json` provides `instructions` (one English string in a list), `type` (`ifn`, `bvn` or `hbn`),
+and `actions`. Each action moves frame *i* to *i + 1* in the current body frame:
+`dx` forward and `dy` left in metres, `dyaw` counterclockwise in radians. The last
+row is zero. Training uses every episode and reads JPEGs directly at 320 × 192.
+
+`training_metadata.json` is required for six-question training. Each value has
+exactly these four fields:
+
+| Field | Meaning |
+|---|---|
+| `keyframes` | Increasing frame indices, starting at zero. |
+| `stages` | Ordered descriptions, with stage IDs starting at one. |
+| `stage_boundaries` | Last frame of each stage except the final one. |
+| `detections` | One list of target-visible frame indices per stage. An empty list excludes grounding supervision for that stage. |
+
+### Run
+
+```bash
+# First check: one QA update, three VA updates and one checkpoint
+uv run python train.py --devices 1 --num-nodes 1 --data.batch-size 1 --max-steps 4 --data.epoch-windows 4 --save-every 4
+
+# Single GPU
+uv run python train.py --devices 1 --num-nodes 1 --data.batch-size 1
+
+# Default recipe: four nodes, eight GPUs per node, global batch size 256.
+# Run on every node with NODE_RANK set to 0, 1, 2 or 3 and MASTER_ADDR
+# set to the address of node 0 (the same address on all nodes).
+uv run torchrun --nnodes 4 --nproc-per-node 8 --node-rank "$NODE_RANK" --master-addr "$MASTER_ADDR" --master-port 29500 train.py
+
+# Single node, eight GPUs, global batch size 256
+uv run torchrun --standalone --nproc-per-node 8 train.py --data.batch-size 16 --accumulate-grad-batches 2
+
+# Logs
+uv run tensorboard --logdir output
+```
+
+Defaults are 32 GPUs (four nodes of eight), a per-device batch size of 8 and
+gradient accumulation of 1, giving a global batch size of 256. Under `torchrun`,
+the launcher determines the actual GPU and node counts.
+
+By default, each logical epoch has 1,024,000 global windows, rounded up to a
+complete 1:3 QA:VA quota. The schedule shuffles the epoch on all ranks identically;
+an optimizer step and its accumulation micro-batches use a single route. A global
+batch of 256 gives 4,000 optimizer steps per epoch. Adjust the per-device batch
+size and gradient accumulation to fit memory.
+
+* **QA:** predict a sampled combination of stage, stop, plan, target history ID,
+  target direction and explored directions. Stop is always asked; stage and plan
+  are each independently sampled with 50% probability. A visible target
+  outside the supplied history can yield `none`; an unannotated target cannot.
+  On the final stage of an `hbn` episode with detection evidence, QA always asks
+  the paired target history ID and direction questions.
+* **VA:** the full six questions precede the video/action answer format. The clean
+  current image conditions 12 future frames and 12 aligned actions. At the tail,
+  repeat the last image and pad with raw zero actions before normalization.
+* Both routes use at most 63 past keyframes, a numbered pose map, the current
+  frame, and the previous frame's plan when available. The VA caption is dropped
+  on 10% of training draws for classifier-free guidance.
+* QA reserves 25% of its draws for stop-positive windows. Turn-core windows get
+  five additional sampling entries in non-stop QA and in VA. Loss weights are
+  30 for assistant-token cross entropy and 10 each for video and action flow.
+  Action quantiles are fixed in `configs/data.py`.
+
+The default schedule runs 60,000 optimizer steps. The base learning rate,
+including the visual and language heads, stays at `1e-5`; action projections
+warm up linearly from zero to `1e-4` over the first 1% of optimizer steps
+(600 steps by default), then use cosine decay to `1e-5` over the remaining steps.
+The schedule counts both QA and VA optimizer updates. Full Lightning checkpoints are
+saved under `output/train-*/checkpoints/` every 2,000 steps and at the final step.
+To resume, pass `--model.resume path/to/step-000002000.ckpt` with the same model,
+data, schedule, effective batch and seed. Only load trusted training checkpoints.
+Use `uv run python train.py --help` for available options. The four-step check
+should produce one `checkpoints/step-000000004.ckpt` and TensorBoard series for
+`train/qa_loss`, `train/video_loss`, `train/action_loss` and `train/weighted_loss`.
+
 ## 📝 TODO List
 
 - [x] Compass 1 Paper Release.
   - [x] arXiv preprint is now available!
   - [x] Project page and navigation demos are now available!
-- [ ] Compass 1 Dataset Release (Expected December 2026).
-  - [ ] Release the dataset with download instructions.
-- [ ] Compass 1 Deployment Code & Real-World Model Checkpoint Release (Expected December 2026).
+- [x] Compass 1 training code and dataset release.
+- [ ] Compass 1 deployment code and real-world model checkpoints.
   - [ ] Release deployment code with installation instructions and usage examples.
   - [ ] Publish real-world model checkpoints and download instructions.
 
@@ -69,20 +173,16 @@ For further inquiries or assistance, please contact [zhanghenryhai12138@gmail.co
 
 ## 📄 License and Citation
 
-This repository is licensed under the [Apache-2.0 license](LICENSE).
+All assets and code are under the [CC BY-NC-ND 4.0 International license](LICENSE) unless specified otherwise.
 
 - Please consider citing our work if it helps your research.
 
 ```bibtex
-@article{archon2026compass1,
+@article{zhang2026compass,
   title={Compass 1: Towards Open-World and Persistent Embodied Navigation from Monocular RGB Videos},
-  author={Zhang, Hai and Liang, Siqi and Guo, Yanjun and Zhang, Shoufeng and Wang, Yunhao and Du, Hangyu and Mai, Haoguang and Li, Hongchen and Yang, Jiazhi and Zeng, Jialong and Hu, Yu and Chen, Chen and Jiang, Gangcheng and Zhuo, Zishun and Zhao, Lirui and Li, Zhigang and Qiao, Yu and Yang, Zhenjie and Zhang, Fu and Li, Hongyang},
+  author={Zhang, Hai and Liang, Siqi and Guo, Yanjun and Zhang, Shoufeng and Wang, Yunhao and Du, Hangyu and Mai, Haoguang and Li, Hongchen and Yang, Jiazhi and Zeng, Jialong and others},
   journal={arXiv preprint arXiv:2611.12087},
-  year={2026},
-  eprint={2611.12087},
-  archivePrefix={arXiv},
-  primaryClass={cs.CV},
-  url={https://arxiv.org/abs/2611.12087}
+  year={2026}
 }
 
 @inproceedings{zhang2026sparse,

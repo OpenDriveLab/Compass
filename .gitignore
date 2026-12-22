@@ -1,0 +1,10 @@
+/data
+/models
+/output
+/.venv
+__pycache__/
+*.pyc
+*.ckpt
+*.safetensors
+*.egg-info/
+/dist/
