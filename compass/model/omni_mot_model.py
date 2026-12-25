@@ -8,10 +8,10 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from compass.model.mot.vfm_network import Cosmos3VFMNetwork
-from compass.model.vae import WanVAE
-from compass.pipeline.packing import pack_qa, pack_va
-from compass.pipeline.processors import build_processor, und_merge_size, video_pad_id
+from Compass.compass.model.mot.vfm_network import Cosmos3VFMNetwork
+from Compass.compass.model.vae import WanVAE
+from Compass.compass.pipeline.packing import pack_qa, pack_va
+from Compass.compass.pipeline.processors import build_processor, und_merge_size, video_pad_id
 
 DTYPE = torch.bfloat16
 NUM_TRAIN_TIMESTEPS = 1000

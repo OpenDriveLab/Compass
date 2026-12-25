@@ -13,7 +13,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from compass.data.keyframe_map import integrate_se2
+from Compass.compass.data.keyframe_map import integrate_se2
 
 DEFAULT_KF_HERE_RADIUS_M = 0.3
 KF_BEARINGS = ("front", "front_left", "left", "back_left", "back", "back_right", "right", "front_right")

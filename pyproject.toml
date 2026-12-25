@@ -1,7 +1,7 @@
 [project]
 name = "compass-nav"
 version = "0.1.0"
-description = "Compass 1: joint QA and video-action training from Cosmos3-Edge"
+description = "Compass 1: training and inference for vision-and-language navigation"
 readme = "README.md"
 license-files = ["LICENSE"]
 requires-python = ">=3.12,<3.13"
@@ -19,6 +19,7 @@ dependencies = [
     "numpy>=2.0,<3",
     "safetensors>=0.6.2,<1",
     "pillow>=11,<13",
+    "websockets>=15,<16",
 ]
 
 [build-system]

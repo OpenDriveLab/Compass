@@ -30,14 +30,17 @@ We present **Compass 1**, the first embodied navigation foundation model to unif
 - 🎉 **2026-11-10**: The [arXiv preprint](https://arxiv.org/abs/2611.12087) is now available!
 - 🎉 **2026-12-22**: [Our collected real-world training data](https://huggingface.co/datasets/OpenDriveLab/compass) with language, action and VQA supervision is now available!
 - 🎉 **2026-12-22**: The [training code and training handbook](#training) are now available!
-- 🚀 **2026-12-25 (Expected)**: Compass 1 deployment code & real-world model checkpoint release.
+- 🎉 **2026-12-25**: The [checkpoint trained by our collected real-world data](https://huggingface.co/OpenDriveLab/Compass-1) is now available!
+- 🎉 **2026-12-25**: The [inference engine](compass/inference) and [client](client) for deployment on the Unitree Go2 are now available!
 
 ## 📌 Table of Contents
 
 - 📖 [Introduction](#-introduction)
 - 📢 [News](#-news)
 - 🔥 [Highlights](#-highlights)
+- 🚀 [Quick start](#quick-start)
 - ⚙️ [Training](#training)
+- [WebSocket protocol](#websocket-protocol)
 - 📝 [TODO List](#-todo-list)
 - 📬 [Contact](#-contact)
 - 📄 [License and Citation](#-license-and-citation)
@@ -54,17 +57,38 @@ We present **Compass 1**, the first embodied navigation foundation model to unif
 </p>
 
 
-## Training
+## Quick start
 
-The training code fine-tunes one [Cosmos3-Edge](https://huggingface.co/nvidia/Cosmos3-Edge)
-model on structured navigation QA and joint future video/action generation (VA).
-Use Linux x86-64, Python 3.12, a BF16-capable NVIDIA GPU and a CUDA 12.8-compatible
-driver. The lockfile pins PyTorch, FlashAttention, Transformers and Diffusers.
+Use Linux x86-64, [uv](https://docs.astral.sh/uv/), Python 3.12, an NVIDIA GPU with
+native BF16 support and a CUDA 12.8-compatible driver.
 
 ```bash
-git clone git@github.com:stdcat/Compass1.git
-cd Compass1
+git clone https://github.com/OpenDriveLab/Compass.git
+cd Compass
 uv sync --locked
+```
+
+Download the full Compass 1 model directory to `models/Compass-1/`, then run:
+
+```bash
+uv run python -m compass.server --checkpoint models/Compass-1
+```
+
+The server listens on `0.0.0.0:5811` and accepts one robot at a time. Connect to
+`ws://<server-ip>:5811` on a trusted network, or `ws://127.0.0.1:5811` locally. The directory includes
+`model.safetensors`, the tokenizer and processor files, and the frozen video autoencoder
+under `vae/`. Inference runs offline. CUDA graphs are captured on first use. The optional
+`--guidance` sets the classifier-free guidance scale (default: `1.5`).
+
+See the [WebSocket protocol](#websocket-protocol) for request and response examples.
+
+## Training
+
+The training code fine-tunes Cosmos3-Edge on structured navigation question answering (QA)
+and joint video-action generation (VA). After installing the environment above, download
+the full training snapshot:
+
+```bash
 uv run hf download nvidia/Cosmos3-Edge --revision f54bf134c1cc77a2decd8f7c1bf1dcf6332b90ac --local-dir models/Cosmos3-Edge
 ```
 
@@ -157,15 +181,58 @@ Use `uv run python train.py --help` for available options. The four-step check
 should produce one `checkpoints/step-000000004.ckpt` and TensorBoard series for
 `train/qa_loss`, `train/video_loss`, `train/action_loss` and `train/weighted_loss`.
 
+## WebSocket protocol
+
+Send JSON messages over one WebSocket. The server keeps observations and results in memory
+for the current episode only. Start with `reset` and use the returned `episode_id` in each
+`step`, `query` and `flush`. Omit `stages` to use the instruction as a single stage.
+
+```json
+{"type":"reset","instruction":"Find the chair."}
+```
+
+```json
+{"type":"step","episode_id":"<id>","step_id":1,"current_view":{"image":"<base64 JPEG>","pose":[0,0,0]},"keyframes":[],"current_is_keyframe":true}
+```
+
+`pose` is `[x, y, yaw]` in metres and radians in a common episode frame (+x forward,
++y left, positive yaw counterclockwise). `keyframes` contains only new intermediate views
+in chronological order, in the same format as `current_view`. Set `current_is_keyframe` to
+retain this view for future steps. The engine keeps the latest 63 historical keyframes.
+
+Each successful step produces two replies with the same `episode_id` and `step_id`:
+
+1. `type: actions` with `actions`: 12 body-frame `[dx, dy, dyaw]` increments (m, m, rad).
+2. `type: stop` with `stop`: a boolean. Stop immediately on `true`; missing stop is not `false`.
+
+Video latents and actions are predicted jointly. The engine reuses the prompt's key-value
+cache to answer six navigation questions. Only the stop decision is transmitted, as soon
+as it is decoded. One additional observation may queue
+while QA finishes; inference starts only after the previous plan and history are updated.
+Step IDs start at 1 and increase by one. `queue_full` means retry the same ID later.
+`stop: true` or inference failure cancels queued steps. Stop motion on `type: error`,
+timeout or disconnect. After reconnecting, use `query`
+to inspect the in-memory result (`done`, available fields or `code`); poll if
+incomplete and never execute a recovered action twice. `flush` ends the episode. A new
+reset or server restart discards previous results.
+
+```json
+{"type":"query","episode_id":"<id>","step_id":1}
+```
+
+```json
+{"type":"flush","episode_id":"<id>"}
+```
+
 ## 📝 TODO List
 
 - [x] Compass 1 Paper Release.
   - [x] arXiv preprint is now available!
   - [x] Project page and navigation demos are now available!
 - [x] Compass 1 training code and dataset release.
-- [ ] Compass 1 deployment code and real-world model checkpoints.
-  - [ ] Release deployment code with installation instructions and usage examples.
-  - [ ] Publish real-world model checkpoints and download instructions.
+- [x] Compass 1 deployment code and real-world model checkpoints.
+  - [x] Release the inference engine and Unitree Go2 client.
+  - [x] Publish the real-world deployment checkpoint.
 
 ## 📬 Contact
 

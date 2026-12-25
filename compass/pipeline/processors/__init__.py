@@ -24,7 +24,7 @@ from typing import Any, Sequence
 import numpy as np
 import torch
 
-from compass.pipeline.processors.cosmos3_edge_processing import (
+from Compass.compass.pipeline.processors.cosmos3_edge_processing import (
     NemotronNanoV3BridgeProcessor,
     build_cosmos3_edge_processor,
 )
@@ -97,15 +97,15 @@ def encode_und_history(processor: Any, frames: Sequence[np.ndarray], caption: st
     return {"input_ids": input_ids, "grid_thw": grid_thw, "pixel_values": pixel_values, "n_pad": n_pad}
 
 
-def encode_navigation_qa(processor: Any, frames: Sequence[np.ndarray], prompt: str, answer: str) -> dict[str, Any]:
-    """Encode the QA turn with labels masked outside the assistant tokens."""
+def encode_navigation_qa(processor: Any, frames: Sequence[np.ndarray], prompt: str, answer: str | None) -> dict[str, Any]:
+    """Encode a QA training turn or the generation prefix when answer is None."""
     if not frames:
         raise ValueError("frames must be non-empty")
     metadata = [{"fps": 1.0, "total_num_frames": len(frames), "frames_indices": list(range(len(frames)))}]
     encoded = processor.apply_chat_template(
         _messages(frames, prompt, answer),
         tokenize=True,
-        add_generation_prompt=False,
+        add_generation_prompt=answer is None,
         enable_thinking=False,
         return_dict=True,
         return_tensors="pt",
@@ -117,6 +117,8 @@ def encode_navigation_qa(processor: Any, frames: Sequence[np.ndarray], prompt: s
         "pixel_values": encoded["pixel_values_videos"].to(torch.float32),
         "grid_thw": encoded["video_grid_thw"].to(torch.long),
     }
+    if answer is None:
+        return result
     labels = input_ids.clone()
     labels[~processor.add_assistant_tokens_mask(input_ids).to(dtype=torch.bool, device=labels.device)] = -100
     if not labels.ne(-100).any():

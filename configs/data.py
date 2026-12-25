@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from tyro.conf import Suppress
 
-# Fixed Compass Base coordinates: forward (m), left (m), yaw (rad).
+# Compass 1 body-frame increments: forward (m), left (m), yaw (rad).
 ACTION_Q01 = (-0.10668488591909409, -0.20112963020801544, -0.2939852774143219)
 ACTION_Q99 = (0.5417478680610657, 0.2049417793750763, 0.2852229177951813)
 

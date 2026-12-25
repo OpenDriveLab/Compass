@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from configs.data import DataConfig
-from configs.model import ModelConfig
+from Compass.configs.data import DataConfig
+from Compass.configs.model import ModelConfig
 
 # AdamW; train the vision projector but freeze the SigLIP encoder.
 WEIGHT_DECAY = 0.05

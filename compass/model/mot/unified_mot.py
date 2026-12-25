@@ -19,7 +19,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from compass.model.mot.attention import PackLayout, two_way_attention
+from Compass.compass.model.mot.attention import PackLayout, two_way_attention
 
 BACKBONE_JSON = Path(__file__).resolve().parents[1] / "reasoner" / "nemotron_3_dense_vl" / "configs" / "Nemotron-2B-Dense-VL.json"
 

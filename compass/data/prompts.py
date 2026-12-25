@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from compass.data.qa_targets import (
+from Compass.compass.data.qa_targets import (
     DEFAULT_KF_HERE_RADIUS_M,
     EXPLORED_AREA_VALUES,
     GROUNDING_QA_FIELDS,

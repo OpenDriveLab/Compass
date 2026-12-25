@@ -20,7 +20,7 @@ from lightning.fabric.plugins.io import TorchCheckpointIO
 from lightning.pytorch.loggers import TensorBoardLogger
 from lightning.pytorch.strategies import DDPStrategy
 
-from configs.train import (
+from Compass.configs.train import (
     ACTION_MIN_LR,
     ACTION_PARAM_PREFIXES,
     ACTION_PEAK_LR,
@@ -32,13 +32,13 @@ from configs.train import (
     WEIGHT_DECAY,
     TrainConfig,
 )
-from configs.data import ACTION_Q01, ACTION_Q99
-from configs.model import ACTION_LOSS_WEIGHT, LANGUAGE_LOSS_WEIGHT, VISION_LOSS_WEIGHT
-from compass.data.datamodule import CotrainDataModule
-from compass.data.dataset import to_device
-from compass.model.omni_mot_model import OmniMoTModel
-from compass.utils import create_run_dir
-from compass.weights import load_network_weights
+from Compass.configs.data import ACTION_Q01, ACTION_Q99
+from Compass.configs.model import ACTION_LOSS_WEIGHT, LANGUAGE_LOSS_WEIGHT, VISION_LOSS_WEIGHT
+from Compass.compass.data.datamodule import CotrainDataModule
+from Compass.compass.data.dataset import to_device
+from Compass.compass.model.omni_mot_model import OmniMoTModel
+from Compass.compass.utils import create_run_dir
+from Compass.compass.weights import load_network_weights
 
 logger = logging.getLogger("train")
 

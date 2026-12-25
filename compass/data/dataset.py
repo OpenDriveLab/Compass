@@ -19,10 +19,10 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
-from compass.data import prompts
-from compass.data.action.action_processing import ActionNormalizer, RAW_ACTION_DIM
-from compass.data.keyframe_map import integrate_se2, render_keyframe_map
-from compass.data.qa_targets import (
+from Compass.compass.data import prompts
+from Compass.compass.data.action.action_processing import ActionNormalizer, RAW_ACTION_DIM
+from Compass.compass.data.keyframe_map import integrate_se2, render_keyframe_map
+from Compass.compass.data.qa_targets import (
     GROUNDING_QA_FIELDS,
     MAX_HISTORY_IDS,
     explored_area,
@@ -30,7 +30,7 @@ from compass.data.qa_targets import (
     stage_target_kf,
     validate_here_radius,
 )
-from compass.data.sampler import WindowSampler
+from Compass.compass.data.sampler import WindowSampler
 
 VIDEO_FPS = 4.0
 # Wan VAE causal temporal stride: 1 clean frame + 4k future frames keeps future pixels out
@@ -296,7 +296,7 @@ class CotrainDataset(Dataset):
     def processor(self):
         # Built lazily: tokenizer objects do not survive fork into DataLoader workers cleanly.
         if self._processor is None:
-            from compass.pipeline.processors import build_processor
+            from Compass.compass.pipeline.processors import build_processor
 
             self._processor = build_processor(self.model_dir)
         return self._processor
@@ -411,7 +411,7 @@ class CotrainDataset(Dataset):
     # ---- encoding -------------------------------------------------------- #
 
     def encode_qa(self, raw: dict[str, Any]) -> dict[str, Any]:
-        from compass.pipeline.processors import encode_navigation_qa
+        from Compass.compass.pipeline.processors import encode_navigation_qa
 
         encoded = encode_navigation_qa(self.processor, raw["images"], raw["prompt"], raw["answer"])
         return {
@@ -422,8 +422,8 @@ class CotrainDataset(Dataset):
         }
 
     def encode_va(self, raw: dict[str, Any]) -> dict[str, Any]:
-        from compass.pipeline.packing import SequencePlan
-        from compass.pipeline.processors import encode_und_history
+        from Compass.compass.pipeline.packing import SequencePlan
+        from Compass.compass.pipeline.processors import encode_und_history
 
         encoded = encode_und_history(self.processor, raw["images"], raw["prompt"])
         action = self.normalizer.encode(torch.from_numpy(raw["actions"]), self.max_action_dim)

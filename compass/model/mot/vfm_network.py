@@ -20,13 +20,13 @@ from safetensors.torch import load_file
 from torch import nn
 from torch.distributed.algorithms._checkpoint.checkpoint_wrapper import checkpoint_wrapper
 
-from compass.model.mot.attention import PackLayout
-from compass.model.mot.unified_mot import Nemotron3DenseVLTextForCausalLM, TextConfig
-from compass.model.reasoner.nemotron_3_dense_vl.vision_siglip2 import (
+from Compass.compass.model.mot.attention import PackLayout
+from Compass.compass.model.mot.unified_mot import Nemotron3DenseVLTextForCausalLM, TextConfig
+from Compass.compass.model.reasoner.nemotron_3_dense_vl.vision_siglip2 import (
     NemotronSiglip2VisionEncoder,
     patch_merging_by_param,
 )
-from compass.pipeline.packing import ModalityData, PackedSequence
+from Compass.compass.pipeline.packing import ModalityData, PackedSequence
 
 logger = logging.getLogger(__name__)
 

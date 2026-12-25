@@ -19,8 +19,8 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from configs.data import DataConfig
-from compass.data.dataset import KINDS, CotrainDataset, collate, load_episodes
+from Compass.configs.data import DataConfig
+from Compass.compass.data.dataset import KINDS, CotrainDataset, collate, load_episodes
 
 
 def stream_batches(cursor: int, batch_size: int, world_size: int, rank: int):
